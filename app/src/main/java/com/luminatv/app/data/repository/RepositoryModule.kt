@@ -21,4 +21,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindEpgRepository(impl: EpgRepositoryImpl): EpgRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindVodRepository(impl: VodRepositoryImpl): VodRepository
 }

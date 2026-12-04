@@ -58,7 +58,8 @@ class MainShellNavigationUiTest {
                     onSetAspectRatio = player::setAspectRatio,
                     onSetAudioOnly = player::setAudioOnly,
                     onNavigateToAddProfile = {},
-                    homeContent = { _, _, _ -> ChannelsPlaceholderScreen() }
+                    homeContent = { _, _, _ -> ChannelsPlaceholderScreen() },
+                    guideContent = { play -> GuidePlaceholderScreen(onPlayChannel = play) }
                 )
             }
         }
@@ -112,7 +113,8 @@ class MainShellNavigationUiTest {
                     onSetAspectRatio = player::setAspectRatio,
                     onSetAudioOnly = player::setAudioOnly,
                     onNavigateToAddProfile = {},
-                    homeContent = { _, _, _ -> ChannelsPlaceholderScreen() }
+                    homeContent = { _, _, _ -> ChannelsPlaceholderScreen() },
+                    guideContent = { play -> GuidePlaceholderScreen(onPlayChannel = play) }
                 )
             }
         }
@@ -156,7 +158,8 @@ class MainShellNavigationUiTest {
                     onSetAspectRatio = player::setAspectRatio,
                     onSetAudioOnly = player::setAudioOnly,
                     onNavigateToAddProfile = {},
-                    homeContent = { _, _, _ -> ChannelsPlaceholderScreen() }
+                    homeContent = { _, _, _ -> ChannelsPlaceholderScreen() },
+                    guideContent = { play -> GuidePlaceholderScreen(onPlayChannel = play) }
                 )
             }
         }

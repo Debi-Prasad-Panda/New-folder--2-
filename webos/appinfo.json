@@ -1,0 +1,16 @@
+{
+  "id": "com.luminatv.webos",
+  "version": "1.0.0",
+  "vendor": "LuminaTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "LuminaTV",
+  "iconColor": "#0A0C10",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "supportsAudioGuidance": true,
+  "requiredPermissions": [
+    "internet",
+    "media.operation"
+  ]
+}

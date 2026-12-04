@@ -7,6 +7,7 @@ import com.luminatv.app.core.database.dao.EpgDao
 import com.luminatv.app.core.database.dao.ProfileDao
 import com.luminatv.app.core.database.dao.StreamHealthDao
 import com.luminatv.app.core.database.dao.UserLibraryDao
+import com.luminatv.app.core.database.dao.VodDao
 import com.luminatv.app.core.database.query.FilterQueryBuilder
 import com.luminatv.app.core.database.query.FilterQueryBuilderImpl
 import dagger.Module
@@ -29,7 +30,9 @@ object DatabaseModule {
             context,
             LuminaDatabase::class.java,
             LuminaDatabase.DATABASE_NAME
-        ).build()
+        )
+            .fallbackToDestructiveMigration()
+            .build()
     }
 
     @Provides
@@ -46,6 +49,9 @@ object DatabaseModule {
 
     @Provides
     fun provideStreamHealthDao(db: LuminaDatabase): StreamHealthDao = db.streamHealthDao()
+
+    @Provides
+    fun provideVodDao(db: LuminaDatabase): VodDao = db.vodDao()
 
     @Provides
     @Singleton

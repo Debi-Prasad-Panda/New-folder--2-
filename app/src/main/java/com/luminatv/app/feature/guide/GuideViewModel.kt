@@ -135,9 +135,9 @@ class GuideViewModel internal constructor(
         selectedProgramTargetFlow,
         remindedProgramKeysFlow,
         jumpToNowSignalFlow
-    ) { nowMs, selectedTarget, remindedKeys, jumpSignal ->
+    ) { _, selectedTarget, remindedKeys, jumpSignal ->
         InteractionState(
-            nowEpochMs = nowMs,
+            nowEpochMs = clock(),
             selectedTarget = selectedTarget,
             remindedKeys = remindedKeys,
             jumpToNowSignal = jumpSignal

@@ -6,6 +6,9 @@ import com.luminatv.app.core.model.PlaylistFetchResult
 import com.luminatv.app.core.model.ProfileSecret
 import com.luminatv.app.core.model.RawChannel
 import com.luminatv.app.core.model.RawEpgProgram
+import com.luminatv.app.core.model.SeriesEpisode
+import com.luminatv.app.core.model.SeriesItem
+import com.luminatv.app.core.model.VodItem
 import com.luminatv.app.core.network.IptvHttpException
 import com.luminatv.app.core.network.NetworkRequestBuilder
 import com.luminatv.app.core.network.PlaylistParseException
@@ -461,6 +464,206 @@ class XtreamAdapter @Inject constructor(
         element.booleanOrNull?.let { return it }
         val text = element.content.trim().lowercase()
         return text == "1" || text == "true" || text == "yes"
+    }
+
+    override suspend fun fetchVodStreams(
+        profile: IptvProfile,
+        secret: ProfileSecret
+    ): Result<List<VodItem>> = withContext(Dispatchers.IO) {
+        try {
+            val baseRootUrl = normalizeBaseRoot(profile.baseUrl)
+            val baseRootString = baseRootUrl.toString().trimEnd('/')
+            val username = secret.username.trim()
+            val password = secret.password
+            if (username.isEmpty() || password.isEmpty()) {
+                return@withContext Result.success(emptyList())
+            }
+            val categories = fetchCategoriesByAction(
+                baseRootUrl, username, password, secret.customHeaders, "get_vod_categories"
+            )
+            val url = baseRootUrl.newBuilder()
+                .addPathSegment("player_api.php")
+                .setQueryParameter("username", username)
+                .setQueryParameter("password", password)
+                .setQueryParameter("action", "get_vod_streams")
+                .build()
+            val bodyText = executeTextRequest(
+                request = buildGetRequest(url, secret.customHeaders),
+                contextLabel = "fetching Xtream VOD streams"
+            )
+            val array = json.parseToJsonElement(bodyText.trimStart('\uFEFF').trim()) as? JsonArray
+                ?: return@withContext Result.success(emptyList())
+            val items = array.mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                val streamId = asNonBlankString(obj["stream_id"]) ?: return@mapNotNull null
+                val name = asNonBlankString(obj["name"]) ?: return@mapNotNull null
+                val ext = asNonBlankString(obj["container_extension"]) ?: "mp4"
+                val catId = asNonBlankString(obj["category_id"])
+                val category = catId?.let { categories[it] } ?: "Movies"
+                val streamUrl = "$baseRootString/movie/${URLEncoder.encode(username, "UTF-8")}/${URLEncoder.encode(password, "UTF-8")}/$streamId.$ext"
+                VodItem(
+                    stableKey = "${profile.id}:vod:$streamId",
+                    profileId = profile.id,
+                    title = name,
+                    streamUrl = streamUrl,
+                    posterUrl = asNonBlankString(obj["stream_icon"]),
+                    category = category,
+                    rating = asNonBlankString(obj["rating"]),
+                    year = asNonBlankString(obj["year"]),
+                    containerExtension = ext
+                )
+            }
+            Result.success(items)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    override suspend fun fetchSeries(
+        profile: IptvProfile,
+        secret: ProfileSecret
+    ): Result<List<SeriesItem>> = withContext(Dispatchers.IO) {
+        try {
+            val baseRootUrl = normalizeBaseRoot(profile.baseUrl)
+            val username = secret.username.trim()
+            val password = secret.password
+            if (username.isEmpty() || password.isEmpty()) {
+                return@withContext Result.success(emptyList())
+            }
+            val categories = fetchCategoriesByAction(
+                baseRootUrl, username, password, secret.customHeaders, "get_series_categories"
+            )
+            val url = baseRootUrl.newBuilder()
+                .addPathSegment("player_api.php")
+                .setQueryParameter("username", username)
+                .setQueryParameter("password", password)
+                .setQueryParameter("action", "get_series")
+                .build()
+            val bodyText = executeTextRequest(
+                request = buildGetRequest(url, secret.customHeaders),
+                contextLabel = "fetching Xtream series"
+            )
+            val array = json.parseToJsonElement(bodyText.trimStart('\uFEFF').trim()) as? JsonArray
+                ?: return@withContext Result.success(emptyList())
+            val items = array.mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                val seriesId = asNonBlankString(obj["series_id"]) ?: return@mapNotNull null
+                val name = asNonBlankString(obj["name"]) ?: return@mapNotNull null
+                val catId = asNonBlankString(obj["category_id"])
+                val category = catId?.let { categories[it] } ?: "Series"
+                SeriesItem(
+                    stableKey = "${profile.id}:series:$seriesId",
+                    profileId = profile.id,
+                    seriesId = seriesId,
+                    title = name,
+                    posterUrl = asNonBlankString(obj["cover"]),
+                    category = category,
+                    rating = asNonBlankString(obj["rating"]),
+                    year = asNonBlankString(obj["releaseDate"])?.take(4),
+                    plot = asNonBlankString(obj["plot"])
+                )
+            }
+            Result.success(items)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    override suspend fun fetchSeriesEpisodes(
+        profile: IptvProfile,
+        secret: ProfileSecret,
+        seriesId: String
+    ): Result<List<SeriesEpisode>> = withContext(Dispatchers.IO) {
+        try {
+            val baseRootUrl = normalizeBaseRoot(profile.baseUrl)
+            val baseRootString = baseRootUrl.toString().trimEnd('/')
+            val username = secret.username.trim()
+            val password = secret.password
+            if (username.isEmpty() || password.isEmpty()) {
+                return@withContext Result.success(emptyList())
+            }
+            val url = baseRootUrl.newBuilder()
+                .addPathSegment("player_api.php")
+                .setQueryParameter("username", username)
+                .setQueryParameter("password", password)
+                .setQueryParameter("action", "get_series_info")
+                .setQueryParameter("series_id", seriesId)
+                .build()
+            val bodyText = executeTextRequest(
+                request = buildGetRequest(url, secret.customHeaders),
+                contextLabel = "fetching Xtream series episodes"
+            )
+            val root = json.parseToJsonElement(bodyText.trimStart('\uFEFF').trim()) as? JsonObject
+                ?: return@withContext Result.success(emptyList())
+            val episodesObj = root["episodes"] as? JsonObject
+                ?: return@withContext Result.success(emptyList())
+            val result = mutableListOf<SeriesEpisode>()
+            episodesObj.entries.forEach { (seasonKey, seasonEl) ->
+                val seasonNum = seasonKey.toIntOrNull() ?: 1
+                val epArray = seasonEl as? JsonArray ?: return@forEach
+                epArray.forEach { epEl ->
+                    val epObj = epEl as? JsonObject ?: return@forEach
+                    val epId = asNonBlankString(epObj["id"]) ?: return@forEach
+                    val epNum = asLong(epObj["episode_num"])?.toInt() ?: (result.size + 1)
+                    val title = asNonBlankString(epObj["title"]) ?: "Episode $epNum"
+                    val ext = asNonBlankString(epObj["container_extension"]) ?: "mp4"
+                    val streamUrl = "$baseRootString/series/${URLEncoder.encode(username, "UTF-8")}/${URLEncoder.encode(password, "UTF-8")}/$epId.$ext"
+                    result += SeriesEpisode(
+                        id = epId,
+                        seasonNumber = seasonNum,
+                        episodeNumber = epNum,
+                        title = title,
+                        streamUrl = streamUrl,
+                        containerExtension = ext
+                    )
+                }
+            }
+            Result.success(result.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber })))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    private suspend fun fetchCategoriesByAction(
+        baseRootUrl: HttpUrl,
+        username: String,
+        password: String,
+        customHeaders: Map<String, String>,
+        action: String
+    ): Map<String, String> {
+        val url = baseRootUrl.newBuilder()
+            .addPathSegment("player_api.php")
+            .setQueryParameter("username", username)
+            .setQueryParameter("password", password)
+            .setQueryParameter("action", action)
+            .build()
+
+        return try {
+            val bodyText = executeTextRequest(
+                request = buildGetRequest(url, customHeaders),
+                contextLabel = "fetching Xtream $action"
+            )
+            val cleanBody = bodyText.trimStart('\uFEFF').trim()
+            val array = json.parseToJsonElement(cleanBody) as? JsonArray ?: return emptyMap()
+            val map = LinkedHashMap<String, String>(array.size)
+            for (el in array) {
+                val obj = el as? JsonObject ?: continue
+                val id = asNonBlankString(obj["category_id"]) ?: continue
+                val name = asNonBlankString(obj["category_name"]) ?: continue
+                map[id] = name
+            }
+            map
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            emptyMap()
+        }
     }
 
     companion object {

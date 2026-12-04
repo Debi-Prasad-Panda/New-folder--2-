@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -80,6 +81,7 @@ import com.luminatv.app.feature.guide.GuideScreen
 import com.luminatv.app.feature.home.HomeScreen
 import com.luminatv.app.feature.library.LibraryScreen
 import com.luminatv.app.feature.settings.SettingsDiagnosticsScreen
+import com.luminatv.app.feature.vod.VodExplorerScreen
 
 @Composable
 fun LuminaNavShell(
@@ -126,6 +128,11 @@ fun LuminaNavShell(
         onPlayChannel: (ChannelPlaybackTarget, List<ChannelPlaybackTarget>) -> Unit
     ) -> Unit = { play ->
         GuideScreen(onPlayChannel = play)
+    },
+    vodContent: @Composable (
+        onPlayChannel: (ChannelPlaybackTarget, List<ChannelPlaybackTarget>) -> Unit
+    ) -> Unit = { play ->
+        VodExplorerScreen(onPlayChannel = play)
     },
     libraryContent: @Composable (
         onPlayChannel: (ChannelPlaybackTarget, List<ChannelPlaybackTarget>) -> Unit,
@@ -182,6 +189,7 @@ fun LuminaNavShell(
                     { pendingChannelFilter = null },
                     onPlayChannel
                 )
+                TopLevelTab.VOD -> vodContent(onPlayChannel)
                 TopLevelTab.GUIDE -> if (hasEpgData) {
                     guideContent(onPlayChannel)
                 } else {
@@ -570,6 +578,7 @@ private fun M4PlaybackInfoSheet(
 private fun TopLevelTab.icon(): ImageVector = when (this) {
     TopLevelTab.HOME -> Icons.Rounded.Home
     TopLevelTab.CHANNELS -> Icons.Rounded.LiveTv
+    TopLevelTab.VOD -> Icons.Rounded.Movie
     TopLevelTab.GUIDE -> Icons.Rounded.CalendarMonth
     TopLevelTab.LIBRARY -> Icons.Rounded.Bookmark
     TopLevelTab.SETTINGS -> Icons.Rounded.Settings

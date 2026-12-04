@@ -1,5 +1,6 @@
 package com.luminatv.app.feature.channels
 
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.luminatv.app.core.model.CategoryFacetCount
 import com.luminatv.app.core.model.ChannelFilterState
@@ -107,6 +108,13 @@ class ChannelsViewModelTest {
         languages = listOf(LanguageCode.ENGLISH),
         isAdultOrLocked = true
     )
+
+    private suspend fun <T> ReceiveTurbine<T>.awaitUntil(predicate: (T) -> Boolean): T {
+        while (true) {
+            val item = awaitItem()
+            if (predicate(item)) return item
+        }
+    }
 
     private fun createVm(
         repo: RecordingChannelRepository = RecordingChannelRepository(
@@ -257,7 +265,7 @@ class ChannelsViewModelTest {
             assertEquals(listOf("ch_doc"), filtered.channels.map { it.stableKey })
 
             vm.savePreset("US Docs", isPinned = true)
-            val withPreset = awaitItem()
+            val withPreset = awaitUntil { it.savedPresets.isNotEmpty() }
             assertEquals(1, withPreset.savedPresets.size)
             assertEquals("US Docs", withPreset.savedPresets.first().name)
             assertTrue(withPreset.savedPresets.first().isPinned)
@@ -267,7 +275,10 @@ class ChannelsViewModelTest {
             assertEquals(4, cleared.channels.size)
 
             vm.applyPreset(withPreset.savedPresets.first())
-            val restored = awaitItem()
+            val restored = awaitUntil {
+                it.filter.selectedCountries == setOf("US") &&
+                    it.filter.selectedCategories == setOf("Documentary")
+            }
             assertEquals(setOf("US"), restored.filter.selectedCountries)
             assertEquals(setOf("Documentary"), restored.filter.selectedCategories)
             assertEquals(listOf("ch_doc"), restored.channels.map { it.stableKey })

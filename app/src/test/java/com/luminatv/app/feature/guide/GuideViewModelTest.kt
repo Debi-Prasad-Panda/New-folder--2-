@@ -1,5 +1,6 @@
 package com.luminatv.app.feature.guide
 
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.luminatv.app.core.model.ChannelSummary
 import com.luminatv.app.core.model.EpgProgram
@@ -156,23 +157,33 @@ class GuideViewModelTest {
             assertNull(initial.selectedCategory)
 
             vm.selectLanguage(LanguageCode.TAMIL)
-            val tamilState = awaitItem()
+            val tamilState = awaitUntil {
+                it.selectedLanguage == LanguageCode.TAMIL && it.channels.size == 1
+            }
             assertEquals(LanguageCode.TAMIL, tamilState.selectedLanguage)
             assertEquals(listOf("ch_suntv"), tamilState.channels.map { it.stableKey })
 
             // Tapping the same language again toggles it off
             vm.selectLanguage(LanguageCode.TAMIL)
-            val clearedLangState = awaitItem()
+            val clearedLangState = awaitUntil {
+                it.selectedLanguage == null && it.channels.size == 3
+            }
             assertNull(clearedLangState.selectedLanguage)
             assertEquals(3, clearedLangState.channels.size)
 
             vm.selectCategory("News")
-            val newsState = awaitItem()
+            val newsState = awaitUntil {
+                it.selectedCategory == "News" && it.channels.size == 1
+            }
             assertEquals("News", newsState.selectedCategory)
             assertEquals(listOf("ch_aajtak"), newsState.channels.map { it.stableKey })
 
             vm.clearFilters()
-            val restored = awaitItem()
+            val restored = awaitUntil {
+                it.selectedLanguage == null &&
+                    it.selectedCategory == null &&
+                    it.channels.size == 3
+            }
             assertNull(restored.selectedLanguage)
             assertNull(restored.selectedCategory)
             assertEquals(3, restored.channels.size)
@@ -186,12 +197,12 @@ class GuideViewModelTest {
         val vm = createVm()
 
         vm.uiState.test {
-            val initial = awaitItem()
+            val initial = awaitUntil { !it.isLoading }
             assertEquals(0, initial.jumpToNowSignal)
 
             // Select live program
             vm.selectProgram(sportsChannel, liveCricketProgram)
-            val liveDetailState = awaitItem()
+            val liveDetailState = awaitUntil { it.selectedProgramDetail?.program?.id == liveCricketProgram.id }
             val liveDetail = liveDetailState.selectedProgramDetail
             assertNotNull(liveDetail)
             assertTrue(liveDetail!!.isLive)
@@ -199,14 +210,14 @@ class GuideViewModelTest {
 
             // Select upcoming program
             vm.selectProgram(sportsChannel, upcomingCricketProgram)
-            val upcomingDetailState = awaitItem()
+            val upcomingDetailState = awaitUntil { it.selectedProgramDetail?.program?.id == upcomingCricketProgram.id }
             val upcomingDetail = upcomingDetailState.selectedProgramDetail
             assertNotNull(upcomingDetail)
             assertFalse(upcomingDetail!!.isLive)
 
             // Toggle reminder on upcoming program
             vm.toggleReminder(upcomingCricketProgram)
-            val remindedState = awaitItem()
+            val remindedState = awaitUntil { it.selectedProgramDetail?.isReminderSet == true }
             assertTrue(remindedState.selectedProgramDetail!!.isReminderSet)
             assertEquals(
                 setOf(GuideTimeFormatter.programReminderKey(upcomingCricketProgram)),
@@ -215,17 +226,24 @@ class GuideViewModelTest {
 
             // Dismiss detail
             vm.dismissProgramDetail()
-            val dismissedState = awaitItem()
+            val dismissedState = awaitUntil { it.selectedProgramDetail == null }
             assertNull(dismissedState.selectedProgramDetail)
 
             // Jump to NOW advances signal and recalculates window
             currentNowMs += 30 * 60_000L
             vm.jumpToNow()
-            val jumpedState = awaitItem()
+            val jumpedState = awaitUntil { it.jumpToNowSignal == 1 }
             assertEquals(1, jumpedState.jumpToNowSignal)
             assertEquals(currentNowMs, jumpedState.nowEpochMs)
 
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private suspend fun <T> ReceiveTurbine<T>.awaitUntil(predicate: (T) -> Boolean): T {
+        while (true) {
+            val item = awaitItem()
+            if (predicate(item)) return item
         }
     }
 

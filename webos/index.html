@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0" />
+  <title>LuminaTV — webOS</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>LuminaTV</span>
+      </div>
+      <nav class="nav-list">
+        <button class="nav-btn focusable active" data-tab="live" tabindex="0">Live TV</button>
+        <button class="nav-btn focusable" data-tab="movies" tabindex="0">Movies</button>
+        <button class="nav-btn focusable" data-tab="series" tabindex="0">Web Series</button>
+        <button class="nav-btn focusable" data-tab="settings" tabindex="0">Source Setup</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div id="source-status" class="status-pill">No source</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <h1 id="page-title">Live TV</h1>
+        <div class="topbar-controls">
+          <input id="search-input" class="search-box focusable" type="text" placeholder="Search channels, movies, series..." tabindex="0" />
+          <select id="language-filter" class="select-box focusable" tabindex="0">
+            <option value="">All Languages</option>
+            <option value="hi">Hindi</option>
+            <option value="en">English</option>
+            <option value="ta">Tamil</option>
+            <option value="te">Telugu</option>
+            <option value="ml">Malayalam</option>
+            <option value="kn">Kannada</option>
+            <option value="bn">Bengali</option>
+            <option value="mr">Marathi</option>
+            <option value="pa">Punjabi</option>
+            <option value="gu">Gujarati</option>
+            <option value="or">Odia</option>
+            <option value="ur">Urdu</option>
+            <option value="as">Assamese</option>
+            <option value="bho">Bhojpuri</option>
+          </select>
+        </div>
+      </header>
+
+      <section id="content-grid" class="content-grid" aria-live="polite"></section>
+
+      <section id="settings-panel" class="settings-panel hidden">
+        <div class="settings-card">
+          <h2>Connect IPTV Source</h2>
+          <p class="muted">Supports Xtream Codes, M3U/M3U8, or REST JSON API.</p>
+          <div class="form-row">
+            <label for="source-mode">Source Mode</label>
+            <select id="source-mode" class="select-box focusable" tabindex="0">
+              <option value="xtream">Xtream Codes (Live + Movies + Series)</option>
+              <option value="m3u">M3U / M3U8 URL</option>
+              <option value="rest">REST JSON + API Key</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="server-url">Server / Playlist URL</label>
+            <input id="server-url" class="text-input focusable" type="url" placeholder="https://iptv.example.com" tabindex="0" />
+          </div>
+          <div class="form-row" id="xtream-user-row">
+            <label for="username">Username</label>
+            <input id="username" class="text-input focusable" type="text" placeholder="username" tabindex="0" />
+          </div>
+          <div class="form-row" id="xtream-pass-row">
+            <label for="password">Password / API Key</label>
+            <input id="password" class="text-input focusable" type="password" placeholder="password or API key" tabindex="0" />
+          </div>
+          <div class="form-actions">
+            <button id="save-source-btn" class="primary-btn focusable" tabindex="0">Save &amp; Sync</button>
+          </div>
+          <p id="sync-feedback" class="muted"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Series Episodes Modal -->
+  <div id="episodes-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-series-title">Episodes</h2>
+        <button id="close-modal-btn" class="secondary-btn focusable" tabindex="0">Close (Back)</button>
+      </div>
+      <div id="episodes-list" class="episodes-list"></div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Player Overlay -->
+  <div id="player-overlay" class="player-overlay hidden">
+    <video id="video-player" autoplay playsinline></video>
+    <div id="player-hud" class="player-hud">
+      <div class="hud-top">
+        <button id="player-back-btn" class="secondary-btn focusable" tabindex="0">Back</button>
+        <div>
+          <div id="player-title" class="player-title"></div>
+          <div id="player-subtitle" class="muted"></div>
+        </div>
+      </div>
+      <div class="hud-bottom">
+        <button id="player-play-btn" class="primary-btn focusable" tabindex="0">Play / Pause</button>
+        <button id="player-prev-btn" class="secondary-btn focusable" tabindex="0">Prev</button>
+        <button id="player-next-btn" class="secondary-btn focusable" tabindex="0">Next</button>
+        <input id="player-seek" class="seek-bar focusable hidden" type="range" min="0" max="100" value="0" tabindex="0" />
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

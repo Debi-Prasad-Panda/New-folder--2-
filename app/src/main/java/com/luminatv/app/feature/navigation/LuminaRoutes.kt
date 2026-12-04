@@ -19,6 +19,7 @@ enum class TopLevelTab(
 ) {
     HOME(testTag = "nav_home", label = "Home"),
     CHANNELS(testTag = "nav_channels", label = "Channels"),
+    VOD(testTag = "nav_vod", label = "Movies"),
     GUIDE(testTag = "nav_guide", label = "TV Guide"),
     LIBRARY(testTag = "nav_library", label = "Library"),
     SETTINGS(testTag = "nav_settings", label = "Settings")

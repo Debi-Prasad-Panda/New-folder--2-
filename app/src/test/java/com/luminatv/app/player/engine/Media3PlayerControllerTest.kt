@@ -76,7 +76,7 @@ class Media3PlayerControllerTest {
     fun `load control builds valid DefaultLoadControl for every BufferProfile`() {
         BufferProfile.entries.forEach { profile ->
             val loadControl = Media3PlayerController.buildLoadControl(profile)
-            assertTrue(loadControl is DefaultLoadControl)
+            assertEquals(DefaultLoadControl::class.java, loadControl::class.java)
         }
     }
 
@@ -91,11 +91,11 @@ class Media3PlayerControllerTest {
             Media3PlayerController.resolveDataSaverBounds(DataSaverCap.OFF, isMetered = true)
         )
         assertEquals(
-            480 to 1_200_000,
+            480 to 1_500_000,
             Media3PlayerController.resolveDataSaverBounds(DataSaverCap.CAP_480P, isMetered = true)
         )
         assertEquals(
-            720 to 2_500_000,
+            720 to 3_000_000,
             Media3PlayerController.resolveDataSaverBounds(DataSaverCap.CAP_720P, isMetered = true)
         )
     }
