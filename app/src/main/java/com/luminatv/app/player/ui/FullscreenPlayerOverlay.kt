@@ -3,6 +3,7 @@ package com.luminatv.app.player.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Brightness6
+import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.Lock
@@ -51,8 +53,11 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -65,6 +70,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -123,6 +130,7 @@ private enum class GestureHudType {
 
 private enum class PlayerSheetType {
     TRACKS,
+    SPEED,
     BUFFER_PROFILE,
     SLEEP_TIMER
 }
@@ -158,9 +166,19 @@ fun FullscreenPlayerOverlay(
     }
 
     val playerViewHolder = remember { mutableStateOf<PlayerView?>(null) }
+    var isLandscapeForced by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isLandscapeForced) {
+        activity?.requestedOrientation = if (isLandscapeForced) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             playerViewHolder.value?.let { playerController.detachPlayerView(it) }
         }
     }
@@ -259,7 +277,13 @@ fun FullscreenPlayerOverlay(
             onSelectAudioTrack = playerController::selectAudioTrack,
             onSelectSubtitleTrack = playerController::selectSubtitleTrack,
             onScheduleSleepTimer = playerController::scheduleSleepTimer,
-            onRequestPip = onRequestPip
+            onRequestPip = onRequestPip,
+            onSeekTo = playerController::seekTo,
+            onSeekBy = playerController::seekBy,
+            onSetPlaybackSpeed = playerController::setPlaybackSpeed,
+            onJumpToLive = playerController::jumpToLive,
+            isLandscapeForced = isLandscapeForced,
+            onToggleOrientation = { isLandscapeForced = !isLandscapeForced }
         )
     }
 }
@@ -289,6 +313,12 @@ internal fun FullscreenPlayerHudContent(
     onScheduleSleepTimer: (SleepTimerOption) -> Unit,
     onRequestPip: () -> Unit,
     modifier: Modifier = Modifier,
+    onSeekTo: (Long) -> Unit = {},
+    onSeekBy: (Long) -> Unit = {},
+    onSetPlaybackSpeed: (Float) -> Unit = {},
+    onJumpToLive: () -> Unit = {},
+    isLandscapeForced: Boolean = false,
+    onToggleOrientation: () -> Unit = {},
     initialHudVisible: Boolean = true,
     initialShowStats: Boolean = false
 ) {
@@ -606,6 +636,12 @@ internal fun FullscreenPlayerHudContent(
                         }
 
                         HudCircleButton(
+                            icon = Icons.Rounded.ScreenRotation,
+                            contentDescription = "Rotate screen",
+                            isActive = isLandscapeForced,
+                            onClick = onToggleOrientation
+                        )
+                        HudCircleButton(
                             icon = Icons.Rounded.List,
                             contentDescription = "Channel switcher",
                             onClick = { isDrawerOpen = true }
@@ -636,7 +672,7 @@ internal fun FullscreenPlayerHudContent(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Transport Row: Prev / Play-Pause / Next
+                    // Transport Row: Prev / -10s / Play-Pause / +10s / Next
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -647,6 +683,14 @@ internal fun FullscreenPlayerHudContent(
                             contentDescription = "Previous channel",
                             onClick = onZapPrev
                         )
+                        if (uiState.isSeekable) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            HudCircleButton(
+                                icon = Icons.Rounded.Replay10,
+                                contentDescription = "Rewind 10 seconds",
+                                onClick = { onSeekBy(-10_000L) }
+                            )
+                        }
                         Spacer(modifier = Modifier.width(20.dp))
                         Surface(
                             onClick = onTogglePlayPause,
@@ -655,24 +699,92 @@ internal fun FullscreenPlayerHudContent(
                             modifier = Modifier.size(56.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (uiState.isPlaying) {
-                                        Icons.Rounded.Pause
-                                    } else {
-                                        Icons.Rounded.PlayArrow
-                                    },
-                                    contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-                                    tint = Color(0xFF042130),
-                                    modifier = Modifier.size(30.dp)
-                                )
+                                if (uiState.isBuffering) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF042130),
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (uiState.isPlaying) {
+                                            Icons.Rounded.Pause
+                                        } else {
+                                            Icons.Rounded.PlayArrow
+                                        },
+                                        contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+                                        tint = Color(0xFF042130),
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.width(20.dp))
+                        if (uiState.isSeekable) {
+                            HudCircleButton(
+                                icon = Icons.Rounded.Forward10,
+                                contentDescription = "Forward 10 seconds",
+                                onClick = { onSeekBy(10_000L) }
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                        }
                         HudCircleButton(
                             icon = Icons.Rounded.SkipNext,
                             contentDescription = "Next channel",
                             onClick = onZapNext
                         )
+                    }
+
+                    // Timeline / Live Edge Bar
+                    if (uiState.isSeekable && uiState.durationMs > 0L) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = formatDuration(uiState.currentPositionMs),
+                                style = ObsidianTextStyles.clock,
+                                color = Color.White
+                            )
+                            Slider(
+                                value = uiState.currentPositionMs.toFloat()
+                                    .coerceIn(0f, uiState.durationMs.toFloat()),
+                                onValueChange = { pos -> onSeekTo(pos.toLong()) },
+                                valueRange = 0f..uiState.durationMs.toFloat(),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = colors.accent,
+                                    activeTrackColor = colors.accent,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = formatDuration(uiState.durationMs),
+                                style = ObsidianTextStyles.clock,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
+                        }
+                    } else if (uiState.isLiveStream) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LiveDot(showLabel = true)
+                            Surface(
+                                onClick = onJumpToLive,
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "Go Live",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.accent,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
 
                     // Quick Action Glass Bar
@@ -690,6 +802,12 @@ internal fun FullscreenPlayerHudContent(
                                 icon = Icons.Rounded.Tune,
                                 label = "Tracks",
                                 onClick = { activeSheet = PlayerSheetType.TRACKS }
+                            )
+                            HudActionChip(
+                                icon = Icons.Rounded.SlowMotionVideo,
+                                label = "${uiState.playbackSpeed}x",
+                                isActive = uiState.playbackSpeed != 1.0f,
+                                onClick = { activeSheet = PlayerSheetType.SPEED }
                             )
                             HudActionChip(
                                 icon = Icons.Rounded.AspectRatio,
@@ -767,6 +885,14 @@ internal fun FullscreenPlayerHudContent(
                     onSelectVideo = onSelectVideoTrack,
                     onSelectAudio = onSelectAudioTrack,
                     onSelectSubtitle = onSelectSubtitleTrack
+                )
+
+                PlayerSheetType.SPEED -> PlaybackSpeedSheetContent(
+                    selectedSpeed = uiState.playbackSpeed,
+                    onSelect = { speed ->
+                        onSetPlaybackSpeed(speed)
+                        activeSheet = null
+                    }
                 )
 
                 PlayerSheetType.BUFFER_PROFILE -> BufferProfileSheetContent(
@@ -1252,6 +1378,55 @@ private fun formatCountdown(remainingMs: Long): String {
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return String.format(Locale.US, "%02d:%02d", minutes, seconds)
+}
+
+private fun formatDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1_000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    }
+}
+
+@Composable
+private fun PlaybackSpeedSheetContent(
+    selectedSpeed: Float,
+    onSelect: (Float) -> Unit
+) {
+    val colors = ObsidianTheme.colors
+    val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "Playback Speed",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.textPrimary
+        )
+        speeds.forEach { speed ->
+            val isSelected = speed == selectedSpeed
+            GlassCard(
+                onClick = { onSelect(speed) },
+                borderColor = if (isSelected) colors.accent else colors.glassBorder,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (speed == 1.0f) "1.0x (Normal)" else "${speed}x",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (isSelected) colors.accent else colors.textPrimary,
+                    modifier = Modifier.padding(14.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

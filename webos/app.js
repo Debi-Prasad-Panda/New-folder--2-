@@ -22,6 +22,16 @@ function init() {
   el("search-input").addEventListener("input", renderGrid);
   el("language-filter").addEventListener("change", renderGrid);
   el("save-source-btn").addEventListener("click", saveAndSyncSource);
+  el("preset-india-btn").addEventListener("click", () => {
+    el("source-mode").value = "m3u";
+    el("server-url").value = "https://iptv-org.github.io/iptv/countries/in.m3u";
+    saveAndSyncSource();
+  });
+  el("preset-global-btn").addEventListener("click", () => {
+    el("source-mode").value = "m3u";
+    el("server-url").value = "https://iptv-org.github.io/iptv/index.m3u";
+    saveAndSyncSource();
+  });
   el("close-modal-btn").addEventListener("click", closeEpisodesModal);
   el("player-back-btn").addEventListener("click", stopPlayer);
   el("player-play-btn").addEventListener("click", togglePlayPause);

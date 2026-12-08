@@ -140,6 +140,36 @@ fun ProfileFormContent(
                     )
                 }
 
+                HorizontalDivider(color = colors.glassBorder)
+                Text(
+                    text = "Quick Public Presets (Free-to-Air)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textSecondary
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onSourceModeChange(SourceMode.M3U_XMLTV)
+                            onProfileNameChange("India Free TV")
+                            onBaseUrlChange("https://iptv-org.github.io/iptv/countries/in.m3u")
+                        }
+                    ) {
+                        Text("India Live TV")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onSourceModeChange(SourceMode.M3U_XMLTV)
+                            onProfileNameChange("Global Free TV")
+                            onBaseUrlChange("https://iptv-org.github.io/iptv/index.m3u")
+                        }
+                    ) {
+                        Text("Global Live TV")
+                    }
+                }
+
                 OutlinedTextField(
                     value = state.profileName,
                     onValueChange = onProfileNameChange,

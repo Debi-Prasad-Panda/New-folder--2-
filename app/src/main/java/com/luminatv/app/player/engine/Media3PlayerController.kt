@@ -111,13 +111,13 @@ class Media3PlayerController @Inject constructor(
         }
         val userAgent = prefs.customUserAgent?.takeIf { it.isNotBlank() }
             ?: channelHeaders.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+            ?: DEFAULT_STREAM_USER_AGENT
 
         OkHttpDataSource.Factory(okHttpClient).apply {
-            if (!userAgent.isNullOrBlank()) {
-                setUserAgent(userAgent)
-            }
-            if (mergedHeaders.isNotEmpty()) {
-                setDefaultRequestProperties(mergedHeaders)
+            setUserAgent(userAgent)
+            val filteredHeaders = mergedHeaders.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+            if (filteredHeaders.isNotEmpty()) {
+                setDefaultRequestProperties(filteredHeaders)
             }
         }.createDataSource()
     }
@@ -242,7 +242,7 @@ class Media3PlayerController @Inject constructor(
     fun attachPlayerView(playerView: PlayerView) {
         runOnMain {
             attachedPlayerView = playerView
-            val player = exoPlayer
+            val player = getOrCreateExoPlayer()
             playerView.player = if (_uiState.value.isAudioOnly) null else player
         }
     }
@@ -436,6 +436,47 @@ class Media3PlayerController @Inject constructor(
             }
             if (isActive) {
                 stop()
+            }
+        }
+    }
+
+    override fun seekTo(positionMs: Long) {
+        runOnMain {
+            val player = exoPlayer ?: return@runOnMain
+            if (!player.isCurrentMediaItemSeekable) return@runOnMain
+            val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+            val clamped = if (duration != null) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+            player.seekTo(clamped)
+            _uiState.update { it.copy(currentPositionMs = clamped) }
+        }
+    }
+
+    override fun seekBy(deltaMs: Long) {
+        runOnMain {
+            val player = exoPlayer ?: return@runOnMain
+            if (!player.isCurrentMediaItemSeekable) return@runOnMain
+            val target = (player.currentPosition + deltaMs).coerceAtLeast(0L)
+            val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+            val clamped = if (duration != null) target.coerceAtMost(duration) else target
+            player.seekTo(clamped)
+            _uiState.update { it.copy(currentPositionMs = clamped) }
+        }
+    }
+
+    override fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        runOnMain {
+            exoPlayer?.setPlaybackSpeed(clamped)
+            _uiState.update { it.copy(playbackSpeed = clamped) }
+        }
+    }
+
+    override fun jumpToLive() {
+        runOnMain {
+            val player = exoPlayer ?: return@runOnMain
+            player.seekToDefaultPosition()
+            if (!player.isPlaying) {
+                player.play()
             }
         }
     }
@@ -758,6 +799,19 @@ class Media3PlayerController @Inject constructor(
                 activeUrl = activeStreamUrl
             )
         }
+
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        val position = player.currentPosition.coerceAtLeast(0L)
+        val bufferedPos = player.bufferedPosition.coerceAtLeast(0L)
+        _uiState.update { current ->
+            current.copy(
+                currentPositionMs = position,
+                durationMs = duration,
+                bufferedPositionMs = bufferedPos,
+                isSeekable = player.isCurrentMediaItemSeekable,
+                isLiveStream = player.isCurrentMediaItemLive
+            )
+        }
     }
 
     private fun recordInitialWatchIfNeeded() {
@@ -818,6 +872,9 @@ class Media3PlayerController @Inject constructor(
         format.label ?: format.language?.uppercase() ?: "Subtitles $index"
 
     companion object {
+        private const val DEFAULT_STREAM_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+
         @OptIn(UnstableApi::class)
         fun buildLoadControl(profile: BufferProfile): DefaultLoadControl =
             DefaultLoadControl.Builder()

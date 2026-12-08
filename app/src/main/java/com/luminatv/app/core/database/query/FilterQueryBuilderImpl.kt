@@ -437,6 +437,10 @@ class FilterQueryBuilderImpl(
             args.add(likeArg)
             sql.append("OR LOWER(COALESCE(c.call_sign, '')) LIKE ? ESCAPE '\\' ")
             args.add(likeArg)
+            sql.append("OR LOWER(c.normalized_category) LIKE ? ESCAPE '\\' ")
+            args.add(likeArg)
+            sql.append("OR LOWER(c.group_title) LIKE ? ESCAPE '\\' ")
+            args.add(likeArg)
             sql.append("OR c.channel_number_text LIKE ? ESCAPE '\\' ")
             args.add(likeArg)
             sql.append(

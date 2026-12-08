@@ -49,5 +49,11 @@ data class PlayerUiState(
     val errorMessage: String? = null,
     val videoTracks: List<MediaTrackOption> = emptyList(),
     val audioTracks: List<MediaTrackOption> = emptyList(),
-    val subtitleTracks: List<MediaTrackOption> = emptyList()
+    val subtitleTracks: List<MediaTrackOption> = emptyList(),
+    val currentPositionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val bufferedPositionMs: Long = 0L,
+    val isSeekable: Boolean = false,
+    val isLiveStream: Boolean = true,
+    val playbackSpeed: Float = 1.0f
 )

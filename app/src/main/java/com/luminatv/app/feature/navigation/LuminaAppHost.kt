@@ -74,7 +74,10 @@ fun LuminaAppHost(
                 widthSizeClass = widthSizeClass,
                 hasEpgData = hasEpgData,
                 playerState = playerState,
-                onPlayChannel = playerController::play,
+                onPlayChannel = { channel, queue ->
+                    playerController.play(channel, queue)
+                    playerController.expandFullscreen()
+                },
                 onTogglePlayPause = playerController::togglePlayPause,
                 onZapNext = playerController::zapNext,
                 onZapPrev = playerController::zapPrev,

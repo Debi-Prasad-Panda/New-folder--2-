@@ -138,6 +138,28 @@ class M4FallbackPlayerController @Inject constructor() : PlayerController {
         }
     }
 
+    override fun seekTo(positionMs: Long) {
+        _uiState.update { current ->
+            val clamped = positionMs.coerceIn(0L, current.durationMs.coerceAtLeast(positionMs))
+            current.copy(currentPositionMs = clamped)
+        }
+    }
+
+    override fun seekBy(deltaMs: Long) {
+        _uiState.update { current ->
+            val target = (current.currentPositionMs + deltaMs).coerceAtLeast(0L)
+            current.copy(currentPositionMs = target)
+        }
+    }
+
+    override fun setPlaybackSpeed(speed: Float) {
+        _uiState.update { it.copy(playbackSpeed = speed.coerceIn(0.5f, 2.0f)) }
+    }
+
+    override fun jumpToLive() {
+        _uiState.update { it.copy(isLiveStream = true) }
+    }
+
     override fun minimizeToMiniPlayer() {
         _uiState.update { current ->
             if (current.currentChannel == null) current
