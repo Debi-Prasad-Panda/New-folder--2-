@@ -9,6 +9,8 @@ import com.luminatv.app.core.model.LanguageCode
 import com.luminatv.app.core.model.SyncInterval
 import com.luminatv.app.core.model.ThemeMode
 import com.luminatv.app.core.security.ParentalPinManager
+import com.luminatv.app.core.updater.AppUpdateManager
+import com.luminatv.app.core.updater.UpdateStatus
 import com.luminatv.app.data.preferences.UserPreferences
 import com.luminatv.app.data.preferences.UserPreferencesRepository
 import com.luminatv.app.data.repository.ProfileRepository
@@ -37,7 +39,8 @@ class SettingsViewModel internal constructor(
     private val syncRepository: SyncRepository,
     private val parentalPinManager: ParentalPinManager,
     private val streamHealthChecker: StreamHealthChecker,
-    computationDispatcher: CoroutineDispatcher
+    computationDispatcher: CoroutineDispatcher,
+    private val appUpdateManager: AppUpdateManager? = null
 ) : ViewModel() {
 
     @Inject
@@ -46,14 +49,16 @@ class SettingsViewModel internal constructor(
         userPreferencesRepository: UserPreferencesRepository,
         syncRepository: SyncRepository,
         parentalPinManager: ParentalPinManager,
-        streamHealthChecker: StreamHealthChecker
+        streamHealthChecker: StreamHealthChecker,
+        appUpdateManager: AppUpdateManager
     ) : this(
         profileRepository = profileRepository,
         userPreferencesRepository = userPreferencesRepository,
         syncRepository = syncRepository,
         parentalPinManager = parentalPinManager,
         streamHealthChecker = streamHealthChecker,
-        computationDispatcher = Dispatchers.Default
+        computationDispatcher = Dispatchers.Default,
+        appUpdateManager = appUpdateManager
     )
 
     private data class PinUiState(
@@ -89,8 +94,9 @@ class SettingsViewModel internal constructor(
     val uiState: StateFlow<SettingsUiState> = combine(
         baseDataFlow,
         pinStateFlow,
-        actionMessageFlow
-    ) { base, pinState, actionMessage ->
+        actionMessageFlow,
+        appUpdateManager?.status ?: MutableStateFlow(UpdateStatus.Idle)
+    ) { base, pinState, actionMessage, updateStatus ->
         val activeId = base.profiles.firstOrNull { it.isActive }?.id ?: base.prefs.activeProfileId
         SettingsUiState(
             isLoading = false,
@@ -111,7 +117,9 @@ class SettingsViewModel internal constructor(
             pinFeedbackMessage = pinState.feedbackMessage,
             pinErrorMessage = pinState.errorMessage,
             healthCheckProgress = base.healthProgress,
-            actionMessage = actionMessage
+            actionMessage = actionMessage,
+            isCheckingUpdates = updateStatus is UpdateStatus.Checking,
+            updateStatusMessage = updateStatus.toStatusMessage()
         )
     }
         .flowOn(computationDispatcher)
@@ -303,6 +311,24 @@ class SettingsViewModel internal constructor(
         viewModelScope.launch {
             streamHealthChecker.checkProfileChannels(profileId)
         }
+    }
+
+    fun checkForUpdates(manifestUrl: String) {
+        val manager = appUpdateManager ?: return
+        viewModelScope.launch {
+            val target = manifestUrl.trim().ifBlank { AppUpdateManager.DEFAULT_UPDATE_MANIFEST_URL }
+            manager.checkForUpdate(target)
+        }
+    }
+
+    private fun UpdateStatus.toStatusMessage(): String? = when (this) {
+        UpdateStatus.Idle -> null
+        UpdateStatus.Checking -> "Checking for updates..."
+        is UpdateStatus.Available -> "Update available: v${info.versionName} (use top-right pill to install)"
+        is UpdateStatus.Downloading -> "Downloading update: $progressPercent%"
+        is UpdateStatus.ReadyToInstall -> "Update ready to install${info?.let { " (v${it.versionName})" }.orEmpty()}"
+        UpdateStatus.UpToDate -> "You're on the latest version"
+        is UpdateStatus.Error -> message
     }
 
     private fun isValidFourDigitPin(pin: String): Boolean =

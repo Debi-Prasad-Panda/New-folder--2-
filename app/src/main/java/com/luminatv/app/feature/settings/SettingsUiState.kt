@@ -31,5 +31,7 @@ data class SettingsUiState(
     val pinFeedbackMessage: String? = null,
     val pinErrorMessage: String? = null,
     val healthCheckProgress: HealthCheckProgress = HealthCheckProgress(),
-    val actionMessage: String? = null
+    val actionMessage: String? = null,
+    val isCheckingUpdates: Boolean = false,
+    val updateStatusMessage: String? = null
 )

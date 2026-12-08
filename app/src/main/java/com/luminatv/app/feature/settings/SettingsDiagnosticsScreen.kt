@@ -72,6 +72,7 @@ import com.luminatv.app.core.designsystem.component.GlassCard
 import com.luminatv.app.core.designsystem.component.LanguagePill
 import com.luminatv.app.core.designsystem.theme.ObsidianTextStyles
 import com.luminatv.app.core.designsystem.theme.ObsidianTheme
+import com.luminatv.app.core.updater.AppUpdateManager
 import com.luminatv.app.core.model.BufferProfile
 import com.luminatv.app.core.model.DataSaverCap
 import com.luminatv.app.core.model.IptvProfile
@@ -111,6 +112,10 @@ fun SettingsDiagnosticsScreen(
         onClearPin = viewModel::clearPin,
         onDismissPinMessages = viewModel::dismissPinMessages,
         onRunBulkHealthCheck = viewModel::runBulkHealthCheck,
+        initialUpdateManifestUrl = AppUpdateManager.DEFAULT_UPDATE_MANIFEST_URL,
+        isCheckingUpdates = state.isCheckingUpdates,
+        updateStatusMessage = state.updateStatusMessage,
+        onCheckForUpdates = viewModel::checkForUpdates,
         modifier = modifier
     )
 }

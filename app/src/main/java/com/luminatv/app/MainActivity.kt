@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
                         hasEpgData = uiState.hasEpgData,
                         widthSizeClass = windowSizeClass.widthSizeClass,
                         playerController = mainViewModel.playerController,
+                        appUpdateManager = mainViewModel.appUpdateManager,
                         onRequestPip = { enterPipIfPossible() }
                     )
                 }
