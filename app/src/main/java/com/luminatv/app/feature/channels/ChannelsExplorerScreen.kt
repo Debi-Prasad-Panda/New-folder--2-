@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
@@ -48,6 +49,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -173,6 +175,13 @@ fun ChannelsExplorerContent(
     var showFilterSheet by remember { mutableStateOf(false) }
     var showSavePresetDialog by remember { mutableStateOf(false) }
     var languageOverrideTarget by remember { mutableStateOf<ChannelSummary?>(null) }
+    var localSearchQuery by remember { mutableStateOf(state.filter.searchQuery) }
+
+    LaunchedEffect(state.filter.searchQuery) {
+        if (state.filter.searchQuery != localSearchQuery) {
+            localSearchQuery = state.filter.searchQuery
+        }
+    }
 
     Column(
         modifier = modifier
@@ -182,13 +191,13 @@ fun ChannelsExplorerContent(
     ) {
         // Sticky Top Bar
         Surface(
-            color = colors.surface.copy(alpha = 0.96f),
-            tonalElevation = 2.dp
+            color = colors.glassSurface,
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 8.dp),
+                    .padding(top = 12.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -199,70 +208,104 @@ fun ChannelsExplorerContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
-                        value = state.filter.searchQuery,
-                        onValueChange = onSearchQueryChange,
+                        value = localSearchQuery,
+                        onValueChange = { updated ->
+                            localSearchQuery = updated
+                            onSearchQueryChange(updated)
+                        },
                         placeholder = {
                             Text(
                                 text = "Search channels, #, category...",
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                color = colors.textMuted
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
-                                contentDescription = null
+                                contentDescription = null,
+                                tint = colors.textSecondary
                             )
                         },
                         trailingIcon = {
-                            if (state.filter.searchQuery.isNotEmpty()) {
+                            if (localSearchQuery.isNotEmpty()) {
                                 IconButton(
-                                    onClick = { onSearchQueryChange("") },
+                                    onClick = {
+                                        localSearchQuery = ""
+                                        onSearchQueryChange("")
+                                    },
                                     modifier = Modifier.testTag("channels_search_clear")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Clear,
-                                        contentDescription = "Clear search"
+                                        contentDescription = "Clear search",
+                                        tint = colors.textSecondary
                                     )
                                 }
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = colors.surfaceVariant.copy(alpha = 0.72f),
+                            unfocusedContainerColor = colors.surfaceVariant.copy(alpha = 0.52f),
+                            focusedBorderColor = colors.accent.copy(alpha = 0.7f),
+                            unfocusedBorderColor = colors.glassBorder,
+                            focusedTextColor = colors.textPrimary,
+                            unfocusedTextColor = colors.textPrimary
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("channels_search_input")
                     )
 
                     // Filter button with active badge
-                    IconButton(
-                        onClick = { showFilterSheet = true },
-                        modifier = Modifier.testTag("channels_filter_btn")
+                    Surface(
+                        shape = CircleShape,
+                        color = if (state.filter.activeFilterCount > 0) {
+                            colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.12f)
+                        } else {
+                            colors.surfaceVariant.copy(alpha = 0.65f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (state.filter.activeFilterCount > 0) {
+                                colors.accent.copy(alpha = 0.55f)
+                            } else {
+                                colors.glassBorder
+                            }
+                        )
                     ) {
-                        BadgedBox(
-                            badge = {
-                                if (state.filter.activeFilterCount > 0) {
-                                    Badge(
-                                        containerColor = colors.accent,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    ) {
-                                        Text(
-                                            text = state.filter.activeFilterCount.toString(),
-                                            style = ObsidianTextStyles.badgeCount
-                                        )
+                        IconButton(
+                            onClick = { showFilterSheet = true },
+                            modifier = Modifier.testTag("channels_filter_btn")
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (state.filter.activeFilterCount > 0) {
+                                        Badge(
+                                            containerColor = colors.accent,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ) {
+                                            Text(
+                                                text = state.filter.activeFilterCount.toString(),
+                                                style = ObsidianTextStyles.badgeCount
+                                            )
+                                        }
                                     }
                                 }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Open filters",
+                                    tint = if (state.filter.activeFilterCount > 0) {
+                                        colors.accent
+                                    } else {
+                                        colors.textPrimary
+                                    }
+                                )
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Open filters",
-                                tint = if (state.filter.activeFilterCount > 0) {
-                                    colors.accent
-                                } else {
-                                    colors.textPrimary
-                                }
-                            )
                         }
                     }
 
@@ -273,15 +316,21 @@ fun ChannelsExplorerContent(
                     )
 
                     // Save preset button
-                    IconButton(
-                        onClick = { showSavePresetDialog = true },
-                        modifier = Modifier.testTag("channels_save_preset_btn")
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, colors.glassBorder)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.BookmarkAdd,
-                            contentDescription = "Save filter preset",
-                            tint = colors.textPrimary
-                        )
+                        IconButton(
+                            onClick = { showSavePresetDialog = true },
+                            modifier = Modifier.testTag("channels_save_preset_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BookmarkAdd,
+                                contentDescription = "Save filter preset",
+                                tint = colors.textPrimary
+                            )
+                        }
                     }
                 }
 
@@ -360,7 +409,7 @@ fun ChannelsExplorerContent(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("channels_list_view"),
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(
@@ -384,7 +433,7 @@ fun ChannelsExplorerContent(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("channels_grid_view"),
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -407,8 +456,8 @@ fun ChannelsExplorerContent(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("channels_compact_epg_view"),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 104.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(
                                 items = state.channels,
@@ -496,15 +545,21 @@ private fun ViewModeToggleButton(
         ChannelViewMode.COMPACT_EPG -> "Compact EPG view"
     }
 
-    IconButton(
-        onClick = { onSetViewMode(nextMode) },
-        modifier = Modifier.testTag("channels_view_mode_btn")
+    Surface(
+        shape = CircleShape,
+        color = colors.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, colors.glassBorder)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = colors.accent
-        )
+        IconButton(
+            onClick = { onSetViewMode(nextMode) },
+            modifier = Modifier.testTag("channels_view_mode_btn")
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = colors.accent
+            )
+        }
     }
 }
 
@@ -538,10 +593,19 @@ private fun QuickLanguageAndCountryRail(
             FilterChip(
                 selected = isAllSelected,
                 onClick = onSelectAll,
-                label = { Text("All", maxLines = 1) },
+                shape = RoundedCornerShape(999.dp),
+                label = { Text("All", maxLines = 1, style = MaterialTheme.typography.labelLarge) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
-                    selectedLabelColor = colors.accent
+                    selectedLabelColor = colors.accent,
+                    containerColor = colors.surfaceVariant.copy(alpha = 0.6f),
+                    labelColor = colors.textSecondary
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isAllSelected,
+                    borderColor = colors.glassBorder,
+                    selectedBorderColor = colors.accent.copy(alpha = 0.6f)
                 )
             )
         }
@@ -551,18 +615,29 @@ private fun QuickLanguageAndCountryRail(
             key = { "country_${it.countryCode}" }
         ) { country ->
             val prefix = if (country.isIndia) "\uD83C\uDDEE\uD83C\uDDF3 " else ""
+            val isCountrySelected = country.countryCode in filter.selectedCountries
             FilterChip(
-                selected = country.countryCode in filter.selectedCountries,
+                selected = isCountrySelected,
                 onClick = { onToggleCountry(country.countryCode) },
+                shape = RoundedCornerShape(999.dp),
                 label = {
                     Text(
                         text = "$prefix${country.countryCode} (${country.count})",
+                        style = MaterialTheme.typography.labelLarge,
                         maxLines = 1
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
-                    selectedLabelColor = colors.accent
+                    selectedLabelColor = colors.accent,
+                    containerColor = colors.surfaceVariant.copy(alpha = 0.6f),
+                    labelColor = colors.textSecondary
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isCountrySelected,
+                    borderColor = colors.glassBorder,
+                    selectedBorderColor = colors.accent.copy(alpha = 0.6f)
                 )
             )
         }
@@ -594,6 +669,8 @@ private fun ChannelListCard(
     val colors = ObsidianTheme.colors
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        borderColor = if (channel.isFavorite) colors.accent.copy(alpha = 0.35f) else colors.glassBorder,
         contentPadding = PaddingValues(0.dp)
     ) {
         Column(
@@ -749,6 +826,8 @@ private fun ChannelGridCard(
     val colors = ObsidianTheme.colors
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        borderColor = if (channel.isFavorite) colors.accent.copy(alpha = 0.35f) else colors.glassBorder,
         contentPadding = PaddingValues(0.dp)
     ) {
         Column(
@@ -858,9 +937,12 @@ private fun ChannelCompactEpgRow(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface,
-        border = BorderStroke(1.dp, colors.glassBorder),
+        shape = RoundedCornerShape(16.dp),
+        color = colors.glassSurface,
+        border = BorderStroke(
+            1.dp,
+            if (channel.isFavorite) colors.accent.copy(alpha = 0.35f) else colors.glassBorder
+        ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

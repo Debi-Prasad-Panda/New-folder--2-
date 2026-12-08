@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Favorite
@@ -119,8 +122,8 @@ fun HomeScreenContent(
             .fillMaxSize()
             .background(colors.canvas)
             .testTag("home_screen"),
-        contentPadding = PaddingValues(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(top = 16.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // Header
         item(key = "header") {
@@ -231,7 +234,7 @@ fun HomeScreenContent(
                 item(key = "recents_carousel") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         items(
                             items = state.recentlyWatched,
@@ -273,7 +276,7 @@ fun HomeScreenContent(
                 item(key = "row_${row.category}") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         items(
                             items = row.channels,
@@ -292,7 +295,7 @@ fun HomeScreenContent(
         }
 
         item(key = "bottom_spacer") {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -316,7 +319,7 @@ private fun HomeTopHeader(
             ) {
                 Text(
                     text = "LuminaTV",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
                 LiveDot()
@@ -337,23 +340,29 @@ private fun HomeTopHeader(
             )
         }
 
-        IconButton(
-            onClick = onRefresh,
-            enabled = state.syncStatus.status != SyncStateStatus.SYNCING,
-            modifier = Modifier.testTag("home_sync_btn")
+        Surface(
+            shape = CircleShape,
+            color = colors.glassSurface,
+            border = BorderStroke(1.dp, colors.glassBorder)
         ) {
-            if (state.syncStatus.status == SyncStateStatus.SYNCING) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = colors.accent
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Sync,
-                    contentDescription = "Sync channels",
-                    tint = colors.accent
-                )
+            IconButton(
+                onClick = onRefresh,
+                enabled = state.syncStatus.status != SyncStateStatus.SYNCING,
+                modifier = Modifier.testTag("home_sync_btn")
+            ) {
+                if (state.syncStatus.status == SyncStateStatus.SYNCING) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = colors.accent
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Sync,
+                        contentDescription = "Sync channels",
+                        tint = colors.accent
+                    )
+                }
             }
         }
     }
@@ -441,10 +450,25 @@ private fun QuickChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, maxLines = 1) },
+        shape = RoundedCornerShape(999.dp),
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
+            )
+        },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
-            selectedLabelColor = colors.accent
+            selectedLabelColor = colors.accent,
+            containerColor = colors.glassSurface,
+            labelColor = colors.textSecondary
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = colors.glassBorder,
+            selectedBorderColor = colors.accent.copy(alpha = 0.6f)
         )
     )
 }
@@ -457,124 +481,180 @@ private fun HeroLiveCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ObsidianTheme.colors
+    val heroGradient = Brush.linearGradient(
+        colors = listOf(
+            colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.10f),
+            colors.glassSurface,
+            colors.liveIndicator.copy(alpha = if (colors.isDark) 0.09f else 0.05f)
+        )
+    )
     GlassCard(
         onClick = onWatchLive,
         modifier = modifier
             .fillMaxWidth()
             .testTag("home_hero_card"),
-        borderColor = colors.accent.copy(alpha = 0.35f)
+        shape = RoundedCornerShape(24.dp),
+        borderColor = colors.accent.copy(alpha = 0.38f),
+        contentPadding = PaddingValues(0.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(heroGradient)
+                .padding(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LiveDot()
-                    if (channel.countryCode.equals("IN", ignoreCase = true)) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = colors.surfaceHigh,
-                            border = BorderStroke(1.dp, colors.glassBorder)
-                        ) {
-                            Text(
-                                text = "\uD83C\uDDEE\uD83C\uDDF3 INDIA",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    QualityBadge(
-                        qualityTier = channel.qualityTier,
-                        isHevc = channel.isHevc,
-                        is60Fps = channel.is60Fps
-                    )
-                }
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (channel.isFavorite) {
-                            Icons.Rounded.Favorite
-                        } else {
-                            Icons.Rounded.FavoriteBorder
-                        },
-                        contentDescription = if (channel.isFavorite) "Remove favorite" else "Add favorite",
-                        tint = if (channel.isFavorite) colors.liveIndicator else colors.textSecondary
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ChannelLogo(
-                    name = channel.name,
-                    logoUrl = channel.logoUrl,
-                    size = 60.dp
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        channel.channelNumber?.let { number ->
-                            Text(
-                                text = number.toString(),
-                                style = ObsidianTextStyles.channelNumber,
-                                color = colors.accent
-                            )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colors.glassSurface,
+                            border = BorderStroke(1.dp, colors.glassBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                LiveDot(showLabel = false, dotSize = 7.dp)
+                                Text(
+                                    text = "FEATURED",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary
+                                )
+                            }
                         }
-                        Text(
-                            text = channel.name,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        if (channel.countryCode.equals("IN", ignoreCase = true)) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = colors.glassSurface,
+                                border = BorderStroke(1.dp, colors.glassBorder)
+                            ) {
+                                Text(
+                                    text = "\uD83C\uDDEE\uD83C\uDDF3 INDIA",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        QualityBadge(
+                            qualityTier = channel.qualityTier,
+                            isHevc = channel.isHevc,
+                            is60Fps = channel.is60Fps
                         )
                     }
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.glassSurface,
+                        border = BorderStroke(1.dp, colors.glassBorder)
+                    ) {
+                        IconButton(
+                            onClick = onToggleFavorite,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (channel.isFavorite) {
+                                    Icons.Rounded.Favorite
+                                } else {
+                                    Icons.Rounded.FavoriteBorder
+                                },
+                                contentDescription = if (channel.isFavorite) "Remove favorite" else "Add favorite",
+                                tint = if (channel.isFavorite) colors.liveIndicator else colors.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
 
-                    val programLine = channel.currentProgram?.title
-                        ?: channel.category.ifBlank { "Live Broadcast" }
-                    Text(
-                        text = programLine,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                // Frosted glass overlay info panel
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.glassSurface,
+                    border = BorderStroke(1.dp, colors.glassBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ChannelLogo(
+                            name = channel.name,
+                            logoUrl = channel.logoUrl,
+                            size = 64.dp,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                channel.channelNumber?.let { number ->
+                                    Text(
+                                        text = "#$number",
+                                        style = ObsidianTextStyles.channelNumber,
+                                        color = colors.accent
+                                    )
+                                }
+                                Text(
+                                    text = channel.name,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
 
-                    if (channel.languages.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            channel.languages.take(2).forEach { lang ->
-                                LanguagePill(language = lang)
+                            val programLine = channel.currentProgram?.title
+                                ?: channel.category.ifBlank { "Live Broadcast" }
+                            Text(
+                                text = programLine,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            if (channel.languages.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    channel.languages.take(2).forEach { lang ->
+                                        LanguagePill(language = lang)
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Button(
-                onClick = onWatchLive,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("home_watch_live_btn")
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Watch Live", fontWeight = FontWeight.SemiBold)
+                Button(
+                    onClick = onWatchLive,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("home_watch_live_btn")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Watch Live", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -599,17 +679,31 @@ private fun SectionHeaderRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
-            Text(
-                text = count.toString(),
-                style = ObsidianTextStyles.badgeCount,
-                color = colors.textMuted
-            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = colors.surfaceVariant,
+                border = BorderStroke(1.dp, colors.glassBorder)
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = ObsidianTextStyles.badgeCount,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
         }
-        TextButton(onClick = onSeeAll) {
-            Text("See all", color = colors.accent)
+        TextButton(
+            onClick = onSeeAll,
+            shape = RoundedCornerShape(999.dp)
+        ) {
+            Text(
+                text = "See all",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.accent
+            )
             Spacer(Modifier.width(2.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
@@ -632,7 +726,8 @@ private fun HomeChannelCard(
     GlassCard(
         onClick = onClick,
         modifier = modifier,
-        contentPadding = PaddingValues(12.dp)
+        shape = RoundedCornerShape(20.dp),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(

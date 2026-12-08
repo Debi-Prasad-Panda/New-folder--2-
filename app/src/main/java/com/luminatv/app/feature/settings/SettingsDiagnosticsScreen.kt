@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -43,6 +44,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -65,6 +67,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luminatv.app.BuildConfig
 import com.luminatv.app.core.designsystem.component.GlassCard
 import com.luminatv.app.core.designsystem.component.LanguagePill
 import com.luminatv.app.core.designsystem.theme.ObsidianTextStyles
@@ -135,19 +138,28 @@ internal fun SettingsDiagnosticsContent(
     onClearPin: (String) -> Unit,
     onDismissPinMessages: () -> Unit,
     onRunBulkHealthCheck: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appVersionName: String = BuildConfig.VERSION_NAME,
+    appVersionCode: Int = BuildConfig.VERSION_CODE,
+    initialUpdateManifestUrl: String = DEFAULT_UPDATE_MANIFEST_URL,
+    isCheckingUpdates: Boolean = false,
+    updateStatusMessage: String? = null,
+    onCheckForUpdates: (String) -> Unit = {}
 ) {
     val colors = ObsidianTheme.colors
     var showPinDialog by remember { mutableStateOf(false) }
     var showClearPinDialog by remember { mutableStateOf(false) }
     var showAddHeaderDialog by remember { mutableStateOf(false) }
+    var updateManifestUrlDraft by remember(initialUpdateManifestUrl) {
+        mutableStateOf(initialUpdateManifestUrl)
+    }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(colors.canvas)
             .testTag("settings_screen"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "header") {
@@ -604,6 +616,129 @@ internal fun SettingsDiagnosticsContent(
                 }
             }
         }
+
+        // 7. App Updates
+        item(key = "app_updates") {
+            SettingsSectionCard(
+                icon = Icons.Rounded.SystemUpdate,
+                title = "App Updates",
+                subtitle = "Current version and in-app release manifest",
+                modifier = Modifier.testTag("settings_app_updates_card")
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, colors.glassBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Installed Version",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.textSecondary
+                            )
+                            Text(
+                                text = "v$appVersionName (build $appVersionCode)",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary,
+                                modifier = Modifier.testTag("settings_app_version_text")
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colors.accent.copy(alpha = if (colors.isDark) 0.18f else 0.12f),
+                            border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                text = "RELEASE",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = updateManifestUrlDraft,
+                    onValueChange = { updateManifestUrlDraft = it },
+                    label = { Text("Update Manifest URL") },
+                    placeholder = { Text(DEFAULT_UPDATE_MANIFEST_URL) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceVariant.copy(alpha = 0.65f),
+                        unfocusedContainerColor = colors.surfaceVariant.copy(alpha = 0.45f),
+                        focusedBorderColor = colors.accent.copy(alpha = 0.7f),
+                        unfocusedBorderColor = colors.glassBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_update_manifest_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (updateManifestUrlDraft != DEFAULT_UPDATE_MANIFEST_URL) {
+                        OutlinedButton(
+                            onClick = { updateManifestUrlDraft = DEFAULT_UPDATE_MANIFEST_URL },
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Reset")
+                        }
+                    }
+                    Button(
+                        onClick = { onCheckForUpdates(updateManifestUrlDraft.trim()) },
+                        enabled = !isCheckingUpdates && updateManifestUrlDraft.isNotBlank(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_check_updates_btn")
+                    ) {
+                        if (isCheckingUpdates) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Checking…")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Check for Updates", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                updateStatusMessage?.let { statusMsg ->
+                    Text(
+                        text = statusMsg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.accent,
+                        modifier = Modifier.testTag("settings_update_status_text")
+                    )
+                }
+            }
+        }
     }
 
     if (showPinDialog) {
@@ -654,33 +789,46 @@ internal fun SettingsDiagnosticsContent(
     }
 }
 
+private const val DEFAULT_UPDATE_MANIFEST_URL =
+    "https://api.github.com/repos/luminatv/luminatv/releases/latest"
+
 @Composable
 private fun SettingsSectionCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val colors = ObsidianTheme.colors
     GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp)
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        contentPadding = PaddingValues(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(22.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
+                    border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .size(20.dp)
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
                     Text(
@@ -721,6 +869,7 @@ private fun SelectableOptionChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.testTag(testTag),
         label = {
             Text(
@@ -731,7 +880,7 @@ private fun SelectableOptionChip(
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
             selectedLabelColor = colors.accent,
-            containerColor = colors.surfaceVariant,
+            containerColor = colors.surfaceVariant.copy(alpha = 0.65f),
             labelColor = colors.textSecondary
         ),
         border = FilterChipDefaults.filterChipBorder(
@@ -790,8 +939,8 @@ private fun ProfileRowCard(
     val colors = ObsidianTheme.colors
     Surface(
         onClick = onSelect,
-        shape = RoundedCornerShape(12.dp),
-        color = if (isActive) colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f) else colors.surfaceVariant,
+        shape = RoundedCornerShape(16.dp),
+        color = if (isActive) colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f) else colors.surfaceVariant.copy(alpha = 0.65f),
         border = BorderStroke(
             1.dp,
             if (isActive) colors.accent.copy(alpha = 0.6f) else colors.glassBorder
