@@ -1,5 +1,6 @@
 package com.luminatv.app.feature.navigation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,13 +9,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
@@ -44,6 +48,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +72,8 @@ import com.luminatv.app.core.designsystem.component.ChannelLogo
 import com.luminatv.app.core.designsystem.component.LanguagePill
 import com.luminatv.app.core.designsystem.component.LiveDot
 import com.luminatv.app.core.designsystem.component.QualityBadge
+import com.luminatv.app.core.designsystem.component.UpdateActionPill
+import com.luminatv.app.core.designsystem.component.UpdatePillState
 import com.luminatv.app.core.designsystem.theme.ObsidianTextStyles
 import com.luminatv.app.core.designsystem.theme.ObsidianTheme
 import com.luminatv.app.core.model.AspectRatioMode
@@ -100,6 +108,9 @@ fun LuminaNavShell(
     onSetAudioOnly: (Boolean) -> Unit,
     onNavigateToAddProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    updatePillState: UpdatePillState = UpdatePillState.Hidden,
+    onStartUpdate: () -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
     onRequestPip: () -> Unit = {},
     fullscreenPlayerContent: (@Composable (onRequestPip: () -> Unit) -> Unit)? = null,
     homeContent: @Composable (
@@ -208,41 +219,31 @@ fun LuminaNavShell(
         }
     }
 
-    if (isExpanded) {
-        Row(
-            modifier = modifier
-                .fillMaxSize()
-                .background(colors.canvas)
-                .safeDrawingPadding()
-        ) {
-            LuminaNavigationRail(
-                tabs = visibleTabs,
-                selectedTab = currentTab,
-                onSelectTab = { currentTab = it }
-            )
-            Column(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.canvas)
+    ) {
+        if (isExpanded) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
+                    .fillMaxSize()
+                    .background(colors.canvas)
+                    .safeDrawingPadding()
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    tabBody()
-                }
-                MiniPlayerBar(
-                    playerState = playerState,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onZapNext = onZapNext,
-                    onStop = onStopPlayback,
-                    onExpand = onExpandMiniPlayer
+                LuminaNavigationRail(
+                    tabs = visibleTabs,
+                    selectedTab = currentTab,
+                    onSelectTab = { currentTab = it }
                 )
-            }
-        }
-    } else {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = colors.canvas,
-            bottomBar = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        tabBody()
+                    }
                     MiniPlayerBar(
                         playerState = playerState,
                         onTogglePlayPause = onTogglePlayPause,
@@ -250,22 +251,52 @@ fun LuminaNavShell(
                         onStop = onStopPlayback,
                         onExpand = onExpandMiniPlayer
                     )
-                    LuminaBottomNavigationBar(
-                        tabs = visibleTabs,
-                        selectedTab = currentTab,
-                        onSelectTab = { currentTab = it }
-                    )
                 }
             }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                tabBody()
+        } else {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = colors.canvas,
+                bottomBar = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        MiniPlayerBar(
+                            playerState = playerState,
+                            onTogglePlayPause = onTogglePlayPause,
+                            onZapNext = onZapNext,
+                            onStop = onStopPlayback,
+                            onExpand = onExpandMiniPlayer
+                        )
+                        LuminaBottomNavigationBar(
+                            tabs = visibleTabs,
+                            selectedTab = currentTab,
+                            onSelectTab = { currentTab = it }
+                        )
+                    }
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    tabBody()
+                }
             }
         }
+
+        UpdateActionPill(
+            state = updatePillState,
+            onStartUpdate = onStartUpdate,
+            onInstallUpdate = onInstallUpdate,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .safeDrawingPadding()
+                .padding(top = 10.dp, end = 14.dp)
+        )
     }
 
     if (playerState.isFullscreen && playerState.currentChannel != null) {
@@ -294,37 +325,49 @@ private fun LuminaBottomNavigationBar(
     onSelectTab: (TopLevelTab) -> Unit
 ) {
     val colors = ObsidianTheme.colors
-    NavigationBar(
-        modifier = Modifier.testTag("lumina_bottom_nav"),
-        containerColor = colors.surface,
-        contentColor = colors.textPrimary
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(26.dp),
+        color = colors.floatingNavSurface,
+        shadowElevation = 14.dp,
+        border = BorderStroke(1.dp, colors.glassBorder)
     ) {
-        tabs.forEach { tab ->
-            NavigationBarItem(
-                selected = selectedTab == tab,
-                onClick = { onSelectTab(tab) },
-                icon = {
-                    Icon(
-                        imageVector = tab.icon(),
-                        contentDescription = tab.label
-                    )
-                },
-                label = {
-                    Text(
-                        text = tab.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.accent,
-                    selectedTextColor = colors.accent,
-                    indicatorColor = colors.accent.copy(alpha = 0.16f),
-                    unselectedIconColor = colors.textSecondary,
-                    unselectedTextColor = colors.textSecondary
-                ),
-                modifier = Modifier.testTag(tab.testTag)
-            )
+        NavigationBar(
+            modifier = Modifier.testTag("lumina_bottom_nav"),
+            containerColor = Color.Transparent,
+            contentColor = colors.textPrimary,
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0, 0, 0, 0)
+        ) {
+            tabs.forEach { tab ->
+                NavigationBarItem(
+                    selected = selectedTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    icon = {
+                        Icon(
+                            imageVector = tab.icon(),
+                            contentDescription = tab.label
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = tab.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = colors.accent,
+                        selectedTextColor = colors.accent,
+                        indicatorColor = colors.accent.copy(alpha = 0.18f),
+                        unselectedIconColor = colors.textSecondary,
+                        unselectedTextColor = colors.textSecondary
+                    ),
+                    modifier = Modifier.testTag(tab.testTag)
+                )
+            }
         }
     }
 }
@@ -336,37 +379,47 @@ private fun LuminaNavigationRail(
     onSelectTab: (TopLevelTab) -> Unit
 ) {
     val colors = ObsidianTheme.colors
-    NavigationRail(
-        modifier = Modifier.testTag("lumina_nav_rail"),
-        containerColor = colors.surface,
-        contentColor = colors.textPrimary
+    Surface(
+        modifier = Modifier
+            .fillMaxHeight()
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.floatingNavSurface,
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, colors.glassBorder)
     ) {
-        tabs.forEach { tab ->
-            NavigationRailItem(
-                selected = selectedTab == tab,
-                onClick = { onSelectTab(tab) },
-                icon = {
-                    Icon(
-                        imageVector = tab.icon(),
-                        contentDescription = tab.label
-                    )
-                },
-                label = {
-                    Text(
-                        text = tab.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = colors.accent,
-                    selectedTextColor = colors.accent,
-                    indicatorColor = colors.accent.copy(alpha = 0.16f),
-                    unselectedIconColor = colors.textSecondary,
-                    unselectedTextColor = colors.textSecondary
-                ),
-                modifier = Modifier.testTag(tab.testTag)
-            )
+        NavigationRail(
+            modifier = Modifier.testTag("lumina_nav_rail"),
+            containerColor = Color.Transparent,
+            contentColor = colors.textPrimary
+        ) {
+            tabs.forEach { tab ->
+                NavigationRailItem(
+                    selected = selectedTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    icon = {
+                        Icon(
+                            imageVector = tab.icon(),
+                            contentDescription = tab.label
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = tab.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = colors.accent,
+                        selectedTextColor = colors.accent,
+                        indicatorColor = colors.accent.copy(alpha = 0.18f),
+                        unselectedIconColor = colors.textSecondary,
+                        unselectedTextColor = colors.textSecondary
+                    ),
+                    modifier = Modifier.testTag(tab.testTag)
+                )
+            }
         }
     }
 }

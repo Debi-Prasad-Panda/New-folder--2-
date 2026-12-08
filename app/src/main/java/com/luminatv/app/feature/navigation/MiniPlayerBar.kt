@@ -52,22 +52,24 @@ fun MiniPlayerBar(
         onClick = onExpand,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
             .testTag("mini_player_bar"),
-        shape = RoundedCornerShape(14.dp),
-        borderColor = colors.accent.copy(alpha = 0.35f),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        shape = RoundedCornerShape(22.dp),
+        containerColor = colors.glassSurfaceElevated,
+        borderColor = colors.accent.copy(alpha = 0.32f),
+        shadowElevation = 14.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ChannelLogo(
                 name = channel.name,
                 logoUrl = channel.logoUrl,
-                size = 40.dp,
-                shape = RoundedCornerShape(10.dp)
+                size = 42.dp,
+                shape = RoundedCornerShape(12.dp)
             )
 
             Column(
@@ -90,12 +92,14 @@ fun MiniPlayerBar(
                     )
                 }
 
-                val subtitle = channel.currentProgramTitle
+                val subtitle = playerState.errorMessage
+                    ?: if (playerState.isBuffering) "Buffering stream..." else null
+                    ?: channel.currentProgramTitle
                     ?: channel.category.ifBlank { channel.primaryLanguage.displayName }
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
+                    color = if (playerState.errorMessage != null) colors.error else colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -109,12 +113,12 @@ fun MiniPlayerBar(
                         .testTag("mini_player_play_pause_btn")
                 ) {
                     Icon(
-                        imageVector = if (playerState.isPlaying) {
+                        imageVector = if (playerState.isPlaying || playerState.isBuffering) {
                             Icons.Rounded.Pause
                         } else {
                             Icons.Rounded.PlayArrow
                         },
-                        contentDescription = if (playerState.isPlaying) "Pause" else "Play",
+                        contentDescription = if (playerState.isPlaying || playerState.isBuffering) "Pause" else "Play",
                         tint = colors.textPrimary
                     )
                 }
